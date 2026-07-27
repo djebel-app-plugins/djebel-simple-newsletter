@@ -67,13 +67,13 @@ class Djebel_Plugin_Simple_Newsletter
     public function handleAjax()
     {
         $req_obj = Dj_App_Request::getInstance();
-        $action = $req_obj->get('simple_newsletter_action');
+        $action = $req_obj->get('djebel_plugin_simple_newsletter_action');
 
         if (empty($action)) {
             return;
         }
 
-        if (!$req_obj->isPost('simple_newsletter_action')) {
+        if (!$req_obj->isPost('djebel_plugin_simple_newsletter_action')) {
             return;
         }
 
@@ -98,14 +98,14 @@ class Djebel_Plugin_Simple_Newsletter
 
         try {
             // Honeypot check
-            $honeypot_website = $req_obj->get('djebel_simple_newsletter_website');
-            $honeypot_phone = $req_obj->get('djebel_simple_newsletter_phone');
+            $honeypot_website = $req_obj->get('djebel_plugin_simple_newsletter_website');
+            $honeypot_phone = $req_obj->get('djebel_plugin_simple_newsletter_phone');
 
             if (!empty($honeypot_website) || !empty($honeypot_phone)) {
                 throw new Djebel_Plugin_Simple_Newsletter_Honeypot_Exception();
             }
 
-            $email = $req_obj->get('simple_newsletter_email');
+            $email = $req_obj->get('djebel_plugin_simple_newsletter_email');
 
             if (empty($email)) {
                 throw new Dj_App_Exception('Please enter your email');
@@ -118,10 +118,10 @@ class Djebel_Plugin_Simple_Newsletter
             }
 
             // Server-side GDPR check (client-side required attr is not enough)
-            $render_agree = $req_obj->get('simple_newsletter_gdpr_required');
+            $render_agree = $req_obj->get('djebel_plugin_simple_newsletter_gdpr_required');
 
             if (!empty($render_agree)) {
-                $gdpr_accept = $req_obj->get('simple_newsletter_gdpr_accept');
+                $gdpr_accept = $req_obj->get('djebel_plugin_simple_newsletter_gdpr_accept');
 
                 if (empty($gdpr_accept)) {
                     throw new Dj_App_Exception('Please accept the terms to continue');
@@ -191,15 +191,15 @@ class Djebel_Plugin_Simple_Newsletter
 
         try {
             // Honeypot check
-            $honeypot_website = $req_obj->get('djebel_simple_newsletter_website');
-            $honeypot_phone = $req_obj->get('djebel_simple_newsletter_phone');
+            $honeypot_website = $req_obj->get('djebel_plugin_simple_newsletter_website');
+            $honeypot_phone = $req_obj->get('djebel_plugin_simple_newsletter_phone');
 
             if (!empty($honeypot_website) || !empty($honeypot_phone)) {
                 throw new Djebel_Plugin_Simple_Newsletter_Honeypot_Exception();
             }
 
-            $email = $req_obj->get('simple_newsletter_email');
-            $code = $req_obj->get('simple_newsletter_code');
+            $email = $req_obj->get('djebel_plugin_simple_newsletter_email');
+            $code = $req_obj->get('djebel_plugin_simple_newsletter_code');
 
             if (empty($email) || empty($code)) {
                 throw new Dj_App_Exception('Invalid or expired code. Please try again.');
@@ -381,13 +381,25 @@ class Djebel_Plugin_Simple_Newsletter
             $agree_text = Djebel_App_HTML::encodeEntities($agree_text);
         }
 
+        $email_placeholder = empty($params['email_placeholder']) ? 'Enter your email address' : $params['email_placeholder'];
+        $email_placeholder = Dj_App_String_Util::trim($email_placeholder);
+
+        $submit_text = empty($params['submit_text']) ? 'Subscribe' : $params['submit_text'];
+        $submit_text = Dj_App_String_Util::trim($submit_text);
+
+        $code_placeholder = empty($params['code_placeholder']) ? 'Enter code' : $params['code_placeholder'];
+        $code_placeholder = Dj_App_String_Util::trim($code_placeholder);
+
+        $verify_text = empty($params['verify_text']) ? 'Verify' : $params['verify_text'];
+        $verify_text = Dj_App_String_Util::trim($verify_text);
+
         // Unique ID for multiple forms on the same page
         $rand = mt_rand(1000, 9999);
-        $form_id = 'djebel-snl-' . $rand;
+        $form_id = 'djebel-plugin-simple-newsletter-' . $rand;
         ?>
         <style>
-        /* Newsletter Plugin Styles */
-        .djebel-simple-newsletter-optional-field {
+        /* Honeypot field — visually hidden, kept off-screen */
+        .djebel-plugin-simple-newsletter-optional-field {
             position: absolute;
             left: -9999px;
             top: -9999px;
@@ -397,7 +409,8 @@ class Djebel_Plugin_Simple_Newsletter
             opacity: 0;
             pointer-events: none;
         }
-        .djebel-simple-newsletter-optional-field input {
+
+        .djebel-plugin-simple-newsletter-optional-field input {
             position: absolute;
             left: -9999px;
             top: -9999px;
@@ -407,7 +420,41 @@ class Djebel_Plugin_Simple_Newsletter
             background: transparent;
             color: transparent;
         }
-        .djebel-snl-code-input {
+
+        /* Form layout — baseline so the form is usable on any theme; a theme may override */
+        .djebel-plugin-simple-newsletter-input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin: 10px 0;
+        }
+
+        .djebel-plugin-simple-newsletter-email-input {
+            display: block;
+            width: 100%;
+            box-sizing: border-box;
+            padding: 10px 12px;
+            font: inherit;
+        }
+
+        .djebel-plugin-simple-newsletter-submit-btn {
+            align-self: flex-start;
+            padding: 10px 18px;
+            font: inherit;
+            cursor: pointer;
+        }
+
+        .djebel-plugin-simple-newsletter-agree-section {
+            margin: 10px 0;
+        }
+
+        .djebel-plugin-simple-newsletter-checkbox-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .djebel-plugin-simple-newsletter-code-input {
             max-width: 140px;
             text-align: center;
             letter-spacing: 3px;
@@ -415,62 +462,62 @@ class Djebel_Plugin_Simple_Newsletter
         }
         </style>
 
-        <div id="<?php echo $form_id; ?>" class="djebel-simple-newsletter-wrapper">
+        <div id="<?php echo $form_id; ?>" class="djebel-plugin-simple-newsletter-wrapper">
 
             <?php if (!empty($title)) { ?>
-                <h3 class="djebel-simple-newsletter-title"><?php echo Djebel_App_HTML::encodeEntities($title); ?></h3>
+                <h3 class="djebel-plugin-simple-newsletter-title"><?php echo Djebel_App_HTML::encodeEntities($title); ?></h3>
             <?php } ?>
 
-            <div class="djebel-simple-newsletter-msg"></div>
+            <div class="djebel-plugin-simple-newsletter-msg"></div>
 
             <!-- Step 1: Email form -->
-            <form class="djebel-snl-email-step djebel-simple-newsletter-form" method="post" action="">
+            <form class="djebel-plugin-simple-newsletter-email-step djebel-plugin-simple-newsletter-form" method="post" action="">
                 <?php if (!empty($cta_text)) { ?>
-                    <div class="djebel-simple-newsletter-cta"><?php echo Djebel_App_HTML::encodeEntities($cta_text); ?></div>
+                    <div class="djebel-plugin-simple-newsletter-cta"><?php echo Djebel_App_HTML::encodeEntities($cta_text); ?></div>
                 <?php } ?>
 
                 <?php Dj_App_Hooks::doAction('app.plugin.simple_newsletter.form_start'); ?>
 
                 <input type="hidden"
-                       name="djebel_simple_newsletter_website"
+                       name="djebel_plugin_simple_newsletter_website"
                        value=""
                        tabindex="-1"
                        autocomplete="off" />
 
-                <div class="djebel-simple-newsletter-optional-field">
+                <div class="djebel-plugin-simple-newsletter-optional-field">
                     <input type="text"
-                           name="djebel_simple_newsletter_phone"
+                           name="djebel_plugin_simple_newsletter_phone"
                            value=""
                            tabindex="-1"
                            autocomplete="off"
                            placeholder="Phone number (optional)" />
                 </div>
 
-                <div class="newsletter-input-group">
+                <div class="djebel-plugin-simple-newsletter-input-group">
                     <input type="email"
-                           name="simple_newsletter_email"
+                           name="djebel_plugin_simple_newsletter_email"
                            value=""
                            <?php echo $auto_focus ? 'autofocus="autofocus"' : ''; ?>
-                           placeholder="Enter your email address"
+                           placeholder="<?php echo Djebel_App_HTML::encodeEntities($email_placeholder); ?>"
                            required="required"
-                           class="newsletter-email-input" />
+                           class="djebel-plugin-simple-newsletter-email-input" />
 
                     <button type="submit"
-                            class="newsletter-submit-btn djebel-snl-join-btn">
-                        Subscribe
+                            class="djebel-plugin-simple-newsletter-submit-btn djebel-plugin-simple-newsletter-join-btn">
+                        <?php echo Djebel_App_HTML::encodeEntities($submit_text); ?>
                     </button>
                 </div>
 
                 <?php if ($render_agree) { ?>
-                    <input type="hidden" name="simple_newsletter_gdpr_required" value="1" />
-                    <div class="newsletter-agree-section">
-                        <label class="newsletter-checkbox-label">
+                    <input type="hidden" name="djebel_plugin_simple_newsletter_gdpr_required" value="1" />
+                    <div class="djebel-plugin-simple-newsletter-agree-section">
+                        <label class="djebel-plugin-simple-newsletter-checkbox-label">
                             <input type="checkbox"
-                                   name="simple_newsletter_gdpr_accept"
+                                   name="djebel_plugin_simple_newsletter_gdpr_accept"
                                    value="1"
                                    required="required"
-                                   class="newsletter-checkbox" />
-                            <span class="newsletter-agree-text"><?php echo $agree_text; ?></span>
+                                   class="djebel-plugin-simple-newsletter-checkbox" />
+                            <span class="djebel-plugin-simple-newsletter-agree-text"><?php echo $agree_text; ?></span>
                         </label>
                     </div>
                 <?php } ?>
@@ -479,39 +526,39 @@ class Djebel_Plugin_Simple_Newsletter
             </form>
 
             <!-- Step 2: Code verification form (hidden by default) -->
-            <form class="djebel-snl-code-step djebel-simple-newsletter-form" style="display:none" method="post" action="">
+            <form class="djebel-plugin-simple-newsletter-code-step djebel-plugin-simple-newsletter-form" style="display:none" method="post" action="">
                 <?php Dj_App_Hooks::doAction('app.plugin.simple_newsletter.verify_form_start'); ?>
 
                 <input type="hidden"
-                       name="djebel_simple_newsletter_website"
+                       name="djebel_plugin_simple_newsletter_website"
                        value=""
                        tabindex="-1"
                        autocomplete="off" />
 
-                <div class="djebel-simple-newsletter-optional-field">
+                <div class="djebel-plugin-simple-newsletter-optional-field">
                     <input type="text"
-                           name="djebel_simple_newsletter_phone"
+                           name="djebel_plugin_simple_newsletter_phone"
                            value=""
                            tabindex="-1"
                            autocomplete="off"
                            placeholder="Phone number (optional)" />
                 </div>
 
-                <input type="hidden" name="simple_newsletter_email" value="" class="djebel-snl-hidden-email" />
+                <input type="hidden" name="djebel_plugin_simple_newsletter_email" value="" class="djebel-plugin-simple-newsletter-hidden-email" />
 
-                <div class="newsletter-input-group">
+                <div class="djebel-plugin-simple-newsletter-input-group">
                     <input type="text"
-                           name="simple_newsletter_code"
+                           name="djebel_plugin_simple_newsletter_code"
                            value=""
-                           placeholder="Enter code"
+                           placeholder="<?php echo Djebel_App_HTML::encodeEntities($code_placeholder); ?>"
                            required="required"
                            maxlength="10"
                            autocomplete="off"
-                           class="newsletter-email-input djebel-snl-code-input" />
+                           class="djebel-plugin-simple-newsletter-email-input djebel-plugin-simple-newsletter-code-input" />
 
                     <button type="submit"
-                            class="newsletter-submit-btn djebel-snl-verify-btn">
-                        Verify
+                            class="djebel-plugin-simple-newsletter-submit-btn djebel-plugin-simple-newsletter-verify-btn">
+                        <?php echo Djebel_App_HTML::encodeEntities($verify_text); ?>
                     </button>
                 </div>
 
@@ -528,9 +575,9 @@ class Djebel_Plugin_Simple_Newsletter
                 return;
             }
 
-            var emailForm = wrapper.querySelector('.djebel-snl-email-step');
-            var codeForm = wrapper.querySelector('.djebel-snl-code-step');
-            var msgDiv = wrapper.querySelector('.djebel-simple-newsletter-msg');
+            var emailForm = wrapper.querySelector('.djebel-plugin-simple-newsletter-email-step');
+            var codeForm = wrapper.querySelector('.djebel-plugin-simple-newsletter-code-step');
+            var msgDiv = wrapper.querySelector('.djebel-plugin-simple-newsletter-msg');
 
             function showMsg(text, isSuccess) {
                 var cls = isSuccess ? 'app_msg app_success' : 'app_msg app_error';
@@ -558,7 +605,7 @@ class Djebel_Plugin_Simple_Newsletter
                 e.preventDefault();
                 clearMsg();
 
-                var emailInput = emailForm.querySelector('input[name="simple_newsletter_email"]');
+                var emailInput = emailForm.querySelector('input[name="djebel_plugin_simple_newsletter_email"]');
                 var email = emailInput.value;
 
                 if (!email) {
@@ -566,12 +613,12 @@ class Djebel_Plugin_Simple_Newsletter
                     return;
                 }
 
-                var joinBtn = emailForm.querySelector('.djebel-snl-join-btn');
+                var joinBtn = emailForm.querySelector('.djebel-plugin-simple-newsletter-join-btn');
                 var origText = joinBtn.textContent;
                 setButtonState(joinBtn, true, 'Please wait...');
 
                 var formData = new FormData(emailForm);
-                formData.append('simple_newsletter_action', 'join');
+                formData.append('djebel_plugin_simple_newsletter_action', 'join');
 
                 var xhr = new XMLHttpRequest();
                 xhr.open('POST', window.location.href, true);
@@ -595,11 +642,11 @@ class Djebel_Plugin_Simple_Newsletter
                         codeForm.style.display = '';
 
                         // Pass email to code form
-                        var hiddenEmail = codeForm.querySelector('.djebel-snl-hidden-email');
+                        var hiddenEmail = codeForm.querySelector('.djebel-plugin-simple-newsletter-hidden-email');
                         hiddenEmail.value = email;
 
                         // Focus code input
-                        var codeInput = codeForm.querySelector('.djebel-snl-code-input');
+                        var codeInput = codeForm.querySelector('.djebel-plugin-simple-newsletter-code-input');
                         codeInput.focus();
                     } else {
                         showMsg(resp.msg, false);
@@ -620,7 +667,7 @@ class Djebel_Plugin_Simple_Newsletter
                 e.preventDefault();
                 clearMsg();
 
-                var codeInput = codeForm.querySelector('.djebel-snl-code-input');
+                var codeInput = codeForm.querySelector('.djebel-plugin-simple-newsletter-code-input');
                 var code = codeInput.value;
 
                 if (!code) {
@@ -628,12 +675,12 @@ class Djebel_Plugin_Simple_Newsletter
                     return;
                 }
 
-                var verifyBtn = codeForm.querySelector('.djebel-snl-verify-btn');
+                var verifyBtn = codeForm.querySelector('.djebel-plugin-simple-newsletter-verify-btn');
                 var origText = verifyBtn.textContent;
                 setButtonState(verifyBtn, true, 'Please wait...');
 
                 var formData = new FormData(codeForm);
-                formData.append('simple_newsletter_action', 'verify');
+                formData.append('djebel_plugin_simple_newsletter_action', 'verify');
 
                 var xhr = new XMLHttpRequest();
                 xhr.open('POST', window.location.href, true);
