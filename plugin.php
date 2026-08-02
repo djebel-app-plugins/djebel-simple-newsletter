@@ -35,25 +35,6 @@ class Djebel_Plugin_Simple_Newsletter
 
     public function __construct()
     {
-        $file = Dj_App_Util::getCorePrivateDataDir() . '/plugins/djebel-simple-newsletter/{YYYY}/{MM}/data_{YYYY}-{MM}-{DD}.csv';
-
-        $replace_str = [
-            '{YYYY}' => date('Y'),
-            '{MM}' => date('m'),
-            '{DD}' => date('d'),
-        ];
-
-        $file = str_ireplace(array_keys($replace_str), array_values($replace_str), $file);
-        $this->setFile($file);
-
-        // Cache auth salt for code generation
-        $salt_params = [
-            'prefix' => 'dj_snl_',
-            'context' => __FILE__,
-        ];
-
-        $this->auth_salt = Dj_App_String_Util::generateAuthSalt($salt_params);
-
         $shortcode_obj = Dj_App_Shortcode::getInstance();
         $shortcode_obj->addShortcode('djebel-simple-newsletter', [ $this, 'renderNewsletterForm', ] );
 
@@ -133,10 +114,12 @@ class Djebel_Plugin_Simple_Newsletter
             $ctx['data'] = [ 'email' => $email, ];
             Dj_App_Hooks::doAction('app.plugin.simple_newsletter.validate_data', $ctx);
 
+            $auth_salt = $this->getAuthSalt();
+
             // Generate deterministic auth code
             $code_params = [
                 'email' => $email,
-                'salt' => $this->auth_salt,
+                'salt' => $auth_salt,
                 'action' => 'newsletter_subscribe',
             ];
 
@@ -213,11 +196,13 @@ class Djebel_Plugin_Simple_Newsletter
 
             Dj_App_Hooks::doAction('app.plugin.simple_newsletter.before_verify', $ctx);
 
+            $auth_salt = $this->getAuthSalt();
+
             // Verify the code
             $verify_params = [
                 'email' => $email,
                 'code' => $code,
-                'salt' => $this->auth_salt,
+                'salt' => $auth_salt,
                 'action' => 'newsletter_subscribe',
             ];
 
@@ -721,12 +706,51 @@ class Djebel_Plugin_Simple_Newsletter
         <?php
     }
 
+    /**
+     * The dated CSV a subscription is appended to. Built on first call and memoized, so a
+     * request that never records a signup never pays for resolving it.
+     * @return string
+     */
     public function getFile(): string
     {
+        if (empty($this->file)) {
+            $file = Dj_App_Util::getCorePrivateDataDir() . '/plugins/djebel-simple-newsletter/{YYYY}/{MM}/data_{YYYY}-{MM}-{DD}.csv';
+
+            $date_tags = [
+                'YYYY' => date('Y'),
+                'MM' => date('m'),
+                'DD' => date('d'),
+            ];
+
+            $file = Dj_App_Util::replaceTags($file, $date_tags);
+            $this->setFile($file);
+        }
+
         $file = $this->file;
         $file = Dj_App_Hooks::applyFilter( 'app.plugin.simple_newsletter.file', $file );
 
         return $file;
+    }
+
+    /**
+     * The salt the subscribe/verify codes are derived from. Resolved on first call and
+     * memoized, so a request that never handles a signup never pays for the hash.
+     * @return string
+     */
+    public function getAuthSalt()
+    {
+        if (!empty($this->auth_salt)) {
+            return $this->auth_salt;
+        }
+
+        $salt_params = [
+            'prefix' => 'dj_snl_',
+            'context' => __FILE__,
+        ];
+
+        $this->auth_salt = Dj_App_String_Util::generateAuthSalt($salt_params);
+
+        return $this->auth_salt;
     }
 
     public function setFile(string $file): void
