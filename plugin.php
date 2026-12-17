@@ -378,9 +378,10 @@ class Djebel_Plugin_Simple_Newsletter
         $verify_text = empty($params['verify_text']) ? 'Verify' : $params['verify_text'];
         $verify_text = Dj_App_String_Util::trim($verify_text);
 
-        // Unique ID for multiple forms on the same page
-        $rand = mt_rand(1000, 9999);
-        $form_id = 'djebel-plugin-simple-newsletter-' . $rand;
+        // Unique ID for multiple forms on the same page, told apart by their params. The same form has
+        // the same ID on every visit, so a page that didn't change comes out identical.
+        $id_data = [ 'params' => $params, ];
+        $form_id = 'djebel-plugin-simple-newsletter-' . Dj_App_Util::generateHash($id_data);
         ?>
         <style>
         /* Honeypot field — visually hidden, kept off-screen */
