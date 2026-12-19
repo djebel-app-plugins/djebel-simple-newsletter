@@ -257,7 +257,7 @@ class Djebel_Plugin_Simple_Newsletter
     {
         $email = empty($params['email']) ? '' : $params['email'];
         $req_obj = Dj_App_Request::getInstance();
-        $ip = empty($_SERVER['REMOTE_ADDR']) ? '' : $_SERVER['REMOTE_ADDR'];
+        $ip = $req_obj->getUserIP();
 
         $data = [];
         $data['email'] = $email;
