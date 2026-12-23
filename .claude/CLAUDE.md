@@ -44,7 +44,10 @@ Lightweight newsletter subscription with double opt-in (email + verification cod
    - Generates deterministic auth code via `Dj_App_String_Util::generateAuthCode()` (based on email + salt + action)
    - Saves email to `unconfirmed.csv`
    - Sends verification email via `djebel-mailer` plugin (code expires in 24 hours)
-5. JS hides email form, shows code form, focuses code input
+   - Email not sent (the mailer failed, broke or is not installed): the reason is logged and the
+     visitor reads that it could not be sent, with a ref, the request id on that log line. The
+     email form stays, so they can try again
+5. When the email went out, JS hides email form, shows code form, focuses code input
 
 ### Step 2: Code Verification (AJAX POST, action=`verify`)
 1. User enters the code from their email

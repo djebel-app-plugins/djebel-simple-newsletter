@@ -19,7 +19,7 @@ A lightweight and modern newsletter subscription plugin for Djebel applications.
 1. Place the plugin folder in your `dj-app/dj-content/plugins/` directory
 2. The plugin will automatically load when Djebel starts
 3. CSS styles are automatically included when the shortcode is used
-4. No additional configuration required
+4. Install the `djebel-mailer` plugin and set its `from_email`: it sends the verification code, and without it nobody can subscribe
 
 ## Usage
 
@@ -192,7 +192,8 @@ The plugin includes comprehensive error handling:
 - **Empty email** - "Please enter your email"
 - **Invalid email** - "Invalid email"
 - **Missing consent** - "Please agree to be notified" (when required)
-- **File write errors** - "Failed to subscribe. Please try again later"
+- **Email not sent** - "The email with your code could not be sent. Please try again in a few minutes. (ref: ...)"; the reason is in the app log, on the lines with that ref
+- **File write errors** -"Failed to subscribe. Please try again later"
 
 ## Security Features
 
@@ -212,7 +213,7 @@ The plugin includes comprehensive error handling:
 
 ## Requirements
 
-- **PHP:** 5.6 or higher
+- **PHP:** 7.4 or higher
 - **Djebel App:** 1.0.0 or higher
 - **File permissions:** Write access to data directory
 

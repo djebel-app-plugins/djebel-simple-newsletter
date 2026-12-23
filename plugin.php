@@ -7,7 +7,7 @@ version: 1.0.1
 load_priority:20
 tags: newsletter, email, marketing, subscription, double-opt-in
 stable_version: 1.0.1
-min_php_ver: 5.6
+min_php_ver: 7.4
 min_dj_app_ver: 1.0.0
 tested_with_dj_app_ver: 1.0.0
 author_name: Svetoslav Marinov (Slavi)
@@ -131,7 +131,12 @@ class Djebel_Plugin_Simple_Newsletter
 
             // Save to unconfirmed list
             $unconfirmed_params = [ 'email' => $email, ];
-            $this->saveUnconfirmed($unconfirmed_params);
+            $save_res_obj = $this->saveUnconfirmed($unconfirmed_params);
+
+            // The code is checked without this list, so the visitor can still subscribe
+            if ($save_res_obj->isError()) {
+                Dj_App_Log::error($save_res_obj->msg, __METHOD__);
+            }
 
             // Format and send verification email
             $format_params = [ 'code' => $code, ];
@@ -142,7 +147,16 @@ class Djebel_Plugin_Simple_Newsletter
                 'code_formatted' => $code_formatted,
             ];
 
-            $this->sendVerificationEmail($send_params);
+            $send_res_obj = $this->sendVerificationEmail($send_params);
+
+            if ($send_res_obj->isError()) {
+                Dj_App_Log::error($send_res_obj->msg, __METHOD__);
+
+                // The log stamps every line with this id, so the visitor's ref leads to the reason
+                $req_id = Dj_App_Util::reqId();
+
+                throw new Dj_App_Exception("The email with your code could not be sent. Please try again in a few minutes. (ref: {$req_id})");
+            }
 
             // Always show generic message (prevent email enumeration)
             $response['status'] = true;
@@ -306,9 +320,10 @@ class Djebel_Plugin_Simple_Newsletter
     }
 
     /**
-     * Send verification code email via djebel-mailer
+     * Send verification code email via djebel-mailer. Only a mailer's own success counts as sent: with
+     * no mailer to answer, or one that breaks, the result is an error and its msg says why.
      * @param array $params Must contain 'email' and 'code_formatted'
-     * @return Dj_App_Result|string
+     * @return Dj_App_Result msg: the reason of a failure, for the log only
      */
     public function sendVerificationEmail($params = [])
     {
@@ -338,9 +353,23 @@ class Djebel_Plugin_Simple_Newsletter
             'is_html' => false,
         ];
 
-        $result = Dj_App_Hooks::applyFilter('app.plugins.mailer.send_email', '', $mail_params);
+        $res_obj = new Dj_App_Result();
+        $res_obj->status(false);
 
-        return $result;
+        try {
+            $mail_res_obj = Dj_App_Hooks::applyFilter('app.plugins.mailer.send_email', '', $mail_params);
+
+            // With no mailer installed, the filter hands back the empty string it was given
+            if ($mail_res_obj instanceof Dj_App_Result) {
+                $res_obj = $mail_res_obj;
+            } else {
+                $res_obj->msg = 'No mailer answered app.plugins.mailer.send_email: is djebel-mailer installed?';
+            }
+        } catch (Throwable $e) {
+            $res_obj->msg = $e->getMessage();
+        }
+
+        return $res_obj;
     }
 
     /**
@@ -773,10 +802,10 @@ class Djebel_Plugin_Simple_Newsletter
             Dj_App_Util::microtime( __METHOD__ );
             $dir = dirname($file);
 
-            $res = Dj_App_File_Util::mkdir($dir);
+            $mkdir_res_obj = Dj_App_File_Util::mkdir($dir);
 
-            if (empty($res)) {
-                throw new Dj_App_Exception('Failed to create directory ' . $dir);
+            if ($mkdir_res_obj->isError()) {
+                throw new Dj_App_Exception('Failed to create directory ' . $dir . ': ' . $mkdir_res_obj->msg);
             }
 
             $fp = fopen($file, 'ab');
