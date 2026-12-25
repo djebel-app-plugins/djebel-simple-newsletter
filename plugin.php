@@ -1,20 +1,9 @@
 <?php
 /*
 dj_plugin_name: Djebel Simple Newsletter
-dj_plugin_uri: https://djebel.com/plugins/djebel-simple-newsletter
 dj_description: Simple newsletter subscription form with double opt-in, honeypot spam protection. Supports title, CTA content, and GDPR compliance.
 dj_version: 1.0.1
-dj_load_priority: 20
-dj_tags: newsletter, email, marketing, subscription, double-opt-in
-dj_stable_version: 1.0.1
-dj_min_php_ver: 7.4
-dj_min_dj_app_ver: 1.0.0
-dj_tested_with_dj_app_ver: 1.0.0
-dj_author_name: Svetoslav Marinov (Slavi)
-dj_company_name: Orbisius
-dj_author_uri: https://orbisius.com
-dj_text_domain: djebel-simple-newsletter
-dj_license: gpl2
+dj_license: GPL-2.0-or-later
 */
 
 
