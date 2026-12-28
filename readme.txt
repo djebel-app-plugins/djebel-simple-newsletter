@@ -193,11 +193,16 @@ The plugin includes comprehensive error handling:
 - **Invalid email** - "Invalid email"
 - **Missing consent** - "Please agree to be notified" (when required)
 - **Email not sent** - "The email with your code could not be sent. Please try again in a few minutes. (ref: ...)"; the reason is in the app log, on the lines with that ref
+- **Wrong code** - "Invalid or expired code. Please try again."
+- **Too many wrong codes** - after 5 tries at one address's code, every post for that address is refused for 60 minutes, the right code too: "Too many wrong codes were entered for this email address, so it is locked for now. Please wait 60 minutes, then enter the code from your email. (ref: ...)"
+- **No code could be made or checked** - "A code could not be made for you right now" or "Your code could not be checked right now", each with "Please try again in a few minutes. (ref: ...)"; the log says why, most often a site with no auth secret it can read or save
 - **File write errors** -"Failed to subscribe. Please try again later"
 
 ## Security Features
 
 - **Email validation** - Proper email format verification
+- **8 digit verification code** - mailed as two groups of 4 (`1234 5678`), made with the site's auth secret, so nobody can work it out without the site; the code field takes it with or without the space. The secret is djebel's `DJEBEL_APP_CORE_AUTH_SECRET`, or one the site makes and keeps in its private data dir on the first signup (djebel's `docs/developers/config.md`)
+- **Try limit** - every try at one address's code is counted, the address in any case, and after 5 the address is refused for 60 minutes (`VERIFY_MAX_TRIES`, `VERIFY_TRIES_WINDOW`), so a code can't be guessed and another address is never locked by it. The counts live in djebel's cache
 - **CSV injection protection** - Safe CSV writing with proper escaping
 - **File locking** - Prevents concurrent write conflicts
 - **Input sanitization** - All user inputs are properly sanitized

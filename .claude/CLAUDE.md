@@ -41,7 +41,7 @@ Lightweight newsletter subscription with double opt-in (email + verification cod
    - Email validation (`filter_var` + `FILTER_VALIDATE_EMAIL`)
    - GDPR consent check (if `render_agree=1`)
    - Custom validation hook: `app.plugin.simple_newsletter.validate_data`
-   - Generates deterministic auth code via `Dj_App_String_Util::generateAuthCode()` (based on email + salt + action)
+   - Generates an 8 digit deterministic auth code via `Dj_App_String_Util::generateAuthCode()` (based on email + salt + action; the salt comes from djebel's `generateAuthSalt()`), mailed as `1234 5678`; with no salt to be had the visitor reads that no code could be made, with a ref
    - Saves email to `unconfirmed.csv`
    - Sends verification email via `djebel-mailer` plugin (code expires in 24 hours)
    - Email not sent (the mailer failed, broke or is not installed): the reason is logged and the
@@ -54,8 +54,9 @@ Lightweight newsletter subscription with double opt-in (email + verification cod
 2. JS sends AJAX POST with `simple_newsletter_action=verify`
 3. Server-side `ajaxVerify()`:
    - Honeypot check
+   - Counts the try for that address (lowercased, hashed) in djebel's cache before anything else; past `VERIFY_MAX_TRIES` (5) the address is refused until `VERIFY_TRIES_WINDOW` (60 minutes) ends, the right code too, with a message and a ref
    - Fires `app.plugin.simple_newsletter.before_verify` action
-   - Verifies code via `Dj_App_String_Util::verifyAuthCode()`
+   - Verifies code via `Dj_App_String_Util::verifyAuthCode()`, with the same 8 digit length
    - On success: builds subscriber data, applies `app.plugin.simple_newsletter.data` filter, writes to confirmed CSV
    - Fires `app.plugin.simple_newsletter.after_verify` action
 4. JS hides code form, shows success message

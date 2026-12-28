@@ -19,6 +19,15 @@ $obj = Djebel_Plugin_Simple_Newsletter::getInstance();
 
 class Djebel_Plugin_Simple_Newsletter
 {
+    // 8 digits: of a hundred million codes a guess finds one in tens of millions, where 4 digits
+    // gave one in a few thousand
+    const AUTH_CODE_LENGTH = 8;
+    const AUTH_CODE_ACTION = 'newsletter_subscribe';
+
+    // Tries at one address's code before that address is refused until the window ends
+    const VERIFY_MAX_TRIES = 5;
+    const VERIFY_TRIES_WINDOW = 3600;
+
     private $file = '';
     private $auth_salt = '';
 
@@ -109,13 +118,17 @@ class Djebel_Plugin_Simple_Newsletter
             $code_params = [
                 'email' => $email,
                 'salt' => $auth_salt,
-                'action' => 'newsletter_subscribe',
+                'action' => self::AUTH_CODE_ACTION,
+                'length' => self::AUTH_CODE_LENGTH,
             ];
 
             $code = Dj_App_String_Util::generateAuthCode($code_params);
 
+            // Empty when the site has no auth secret to make codes with; the log says why under this id
             if (empty($code)) {
-                throw new Dj_App_Exception('An error occurred. Please try again.');
+                $req_id = Dj_App_Util::reqId();
+
+                throw new Dj_App_Exception("A code could not be made for you right now. Please try again in a few minutes. (ref: {$req_id})");
             }
 
             // Save to unconfirmed list
@@ -127,8 +140,8 @@ class Djebel_Plugin_Simple_Newsletter
                 Dj_App_Log::error($save_res_obj->msg, __METHOD__);
             }
 
-            // Format and send verification email
-            $format_params = [ 'code' => $code, ];
+            // Format and send verification email, in two groups of 4: 1234 5678
+            $format_params = [ 'code' => $code, 'chunk_size' => 4, ];
             $code_formatted = Dj_App_String_Util::formatAuthCode($format_params);
 
             $send_params = [
@@ -191,6 +204,41 @@ class Djebel_Plugin_Simple_Newsletter
                 throw new Dj_App_Exception('Invalid or expired code. Please try again.');
             }
 
+            // Every try at an address is counted before anything else is done with it, so guessing
+            // stops after a few, and posts sent together can't slip past the count. Counted per
+            // address, case aside, so one address's tries never lock out another.
+            $email_key = Dj_App_String_Util::trim($email);
+            $email_key = strtolower($email_key);
+            $email_hash = sha1($email_key);
+            $tries_key = 'verify_tries_' . $email_hash;
+
+            $tries_params = [
+                'plugin' => 'djebel-simple-newsletter',
+                'ttl' => self::VERIFY_TRIES_WINDOW,
+            ];
+
+            $tries_res_obj = Dj_App_Cache::increment($tries_key, $tries_params);
+
+            // Not counted is not checked: the limit would no longer hold
+            if ($tries_res_obj->isError()) {
+                $log_data = [ 'msg' => 'A code try could not be counted, so the code was not checked', 'error_detail' => $tries_res_obj->msg, ];
+                Dj_App_Log::error($log_data, __METHOD__);
+
+                $req_id = Dj_App_Util::reqId();
+
+                throw new Dj_App_Exception("Your code could not be checked right now. Please try again in a few minutes. (ref: {$req_id})");
+            }
+
+            if ($tries_res_obj->count > self::VERIFY_MAX_TRIES) {
+                $log_data = [ 'msg' => 'Too many code tries for one address; refused until the window ends', 'email_hash' => $email_hash, ];
+                Dj_App_Log::warn($log_data, __METHOD__);
+
+                $req_id = Dj_App_Util::reqId();
+                $window_minutes = self::VERIFY_TRIES_WINDOW / 60;
+
+                throw new Dj_App_Exception("Too many wrong codes were entered for this email address, so it is locked for now. Please wait {$window_minutes} minutes, then enter the code from your email. (ref: {$req_id})");
+            }
+
             // Fire before verify action
             $ctx = [
                 'email' => $email,
@@ -201,12 +249,20 @@ class Djebel_Plugin_Simple_Newsletter
 
             $auth_salt = $this->getAuthSalt();
 
+            // Empty when the site has no auth secret, so no code could pass; the log says why under this id
+            if (empty($auth_salt)) {
+                $req_id = Dj_App_Util::reqId();
+
+                throw new Dj_App_Exception("Your code could not be checked right now. Please try again in a few minutes. (ref: {$req_id})");
+            }
+
             // Verify the code
             $verify_params = [
                 'email' => $email,
                 'code' => $code,
                 'salt' => $auth_salt,
-                'action' => 'newsletter_subscribe',
+                'action' => self::AUTH_CODE_ACTION,
+                'length' => self::AUTH_CODE_LENGTH,
             ];
 
             $is_valid = Dj_App_String_Util::verifyAuthCode($verify_params);
@@ -459,7 +515,7 @@ class Djebel_Plugin_Simple_Newsletter
         }
 
         .djebel-plugin-simple-newsletter-code-input {
-            max-width: 140px;
+            max-width: 180px;
             text-align: center;
             letter-spacing: 3px;
             font-size: 1.1em;
@@ -556,7 +612,7 @@ class Djebel_Plugin_Simple_Newsletter
                            value=""
                            placeholder="<?php echo Djebel_App_HTML::encodeEntities($code_placeholder); ?>"
                            required="required"
-                           maxlength="10"
+                           maxlength="20"
                            autocomplete="off"
                            class="djebel-plugin-simple-newsletter-email-input djebel-plugin-simple-newsletter-code-input" />
 
